@@ -5,3 +5,5 @@
 @media(max-width:700px){.captured-glyphs{gap:0}.captured-piece{font-size:22px}.result-actions>*{flex:1}}
 .game-select-control{display:flex;align-items:center;gap:6px;color:#b7c1b9;font-size:10px;white-space:nowrap}.game-select-control select{min-width:112px;border:1px solid #354139;background:#1b221e;color:#dce3de;border-radius:7px;padding:8px 9px;font-size:10px}.game-select-control select:focus-visible{outline:2px solid #b7f176;outline-offset:2px}.game-select-control select:disabled{opacity:.5;cursor:not-allowed}
 @media(max-width:700px){.game-controls{flex-wrap:wrap}.game-select-control{flex:1 1 calc(50% - 6px);justify-content:space-between}.game-select-control select{min-width:0;flex:1}.game-controls button{flex:1 1 calc(33.333% - 8px)}}
+@media(max-width:1350px){.chess-page-heading{align-items:flex-start;flex-direction:column;gap:12px}.game-controls{width:100%;flex-wrap:wrap;justify-content:flex-start}.game-select-control{flex:1 1 150px}.game-controls button{flex:1 1 120px}}
+@media(max-width:700px){.game-select-control{flex:1 1 calc(50% - 6px)}.game-controls button{flex:1 1 calc(33.333% - 8px)}}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Chess } from 'chess.js'
 import { getBestMove } from './aiEngine.js'
 
@@ -8,33 +8,32 @@ export function useChessGame(initialMode = 'ai') {
   const [game, setGame] = useState(() => new Chess())
   const [revision, setRevision] = useState(0)
   const [undoVersion, setUndoVersion] = useState(0)
-  const [isAiThinking, setIsAiThinking] = useState(false)
   const [difficulty, setDifficulty] = useState('medium')
   const [mode, setModeState] = useState(() => initialMode === 'pvp' ? 'pvp' : 'ai')
+  const [playerColor, setPlayerColorState] = useState('w')
   const timeoutRef = useRef(null)
   const generationRef = useRef(0)
 
-  const history = useMemo(() => game.history({ verbose: true }), [game, revision])
-  const board = useMemo(() => game.board(), [game, revision])
+  const history = game.history({ verbose: true })
+  const board = game.board()
+  const aiColor = playerColor === 'w' ? 'b' : 'w'
+  const isAiThinking = mode === 'ai' && game.turn() === aiColor && !game.isGameOver()
 
   useEffect(() => {
-    if (mode !== 'ai' || game.turn() !== 'b' || game.isGameOver()) {
-      setIsAiThinking(false)
+    if (mode !== 'ai' || game.turn() !== aiColor || game.isGameOver()) {
       return undefined
     }
 
     const generation = generationRef.current
     const fen = game.fen()
-    setIsAiThinking(true)
     timeoutRef.current = setTimeout(() => {
       timeoutRef.current = null
-      if (generationRef.current !== generation || game.fen() !== fen || game.isGameOver() || game.turn() !== 'b') {
-        setIsAiThinking(false)
+      if (generationRef.current !== generation || game.fen() !== fen || game.isGameOver() || game.turn() !== aiColor) {
         return
       }
 
-      const move = getBestMove(fen, DIFFICULTY_DEPTH[difficulty], 'b')
-      if (move && generationRef.current === generation && game.fen() === fen && !game.isGameOver() && game.turn() === 'b') {
+      const move = getBestMove(fen, DIFFICULTY_DEPTH[difficulty], aiColor)
+      if (move && generationRef.current === generation && game.fen() === fen && !game.isGameOver() && game.turn() === aiColor) {
         try {
           game.move(move)
           setRevision((value) => value + 1)
@@ -42,7 +41,6 @@ export function useChessGame(initialMode = 'ai') {
           // Ignore an invalid or stale engine move; the position remains unchanged.
         }
       }
-      setIsAiThinking(false)
     }, 500)
 
     return () => {
@@ -51,15 +49,16 @@ export function useChessGame(initialMode = 'ai') {
         timeoutRef.current = null
       }
     }
-  }, [game, revision, difficulty, mode])
+  }, [game, revision, difficulty, mode, aiColor])
 
   function getLegalMoves(square) {
-    if (!square || game.turn() !== 'w' || game.get(square)?.color !== 'w' || game.isGameOver()) return []
+    const controllableColor = mode === 'pvp' ? game.turn() : playerColor
+    if (!square || game.turn() !== controllableColor || game.get(square)?.color !== controllableColor || game.isGameOver()) return []
     return game.moves({ square, verbose: true })
   }
 
   function makeMove(from, to, promotion = 'q') {
-    if (game.turn() !== 'w' || game.isGameOver()) return null
+    if ((mode !== 'pvp' && game.turn() !== playerColor) || game.isGameOver()) return null
     try {
       const move = game.move({ from, to, promotion })
       if (move) setRevision((value) => value + 1)
@@ -75,7 +74,6 @@ export function useChessGame(initialMode = 'ai') {
       clearTimeout(timeoutRef.current)
       timeoutRef.current = null
     }
-    setIsAiThinking(false)
     setGame(new Chess())
     setRevision((value) => value + 1)
   }
@@ -87,8 +85,17 @@ export function useChessGame(initialMode = 'ai') {
       clearTimeout(timeoutRef.current)
       timeoutRef.current = null
     }
-    setIsAiThinking(false)
     setModeState(nextMode)
+  }
+
+  function setPlayerColor(nextColor) {
+    if ((nextColor !== 'w' && nextColor !== 'b') || nextColor === playerColor) return
+    generationRef.current += 1
+    if (timeoutRef.current !== null) {
+      clearTimeout(timeoutRef.current)
+      timeoutRef.current = null
+    }
+    setPlayerColorState(nextColor)
   }
 
   function undoMove() {
@@ -99,9 +106,8 @@ export function useChessGame(initialMode = 'ai') {
       clearTimeout(timeoutRef.current)
       timeoutRef.current = null
     }
-    setIsAiThinking(false)
-
-    const movesToUndo = mode === 'pvp' || game.turn() === 'b' ? 1 : 2
+    const moveCount = game.history().length
+    const movesToUndo = mode === 'pvp' || game.turn() !== playerColor || moveCount < 2 ? 1 : 2
     let undone = false
     for (let index = 0; index < movesToUndo; index += 1) {
       if (!game.undo()) break
@@ -130,6 +136,9 @@ export function useChessGame(initialMode = 'ai') {
     setDifficulty,
     mode,
     setMode,
+    playerColor,
+    setPlayerColor,
+    aiColor,
     getLegalMoves,
     makeMove,
     reset,
